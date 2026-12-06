@@ -78,7 +78,7 @@ COMPOSE_FILES="-f compose.prod.yaml -f compose.rehearsal.yaml" deploy/restore.sh
 ## Demo server and continuous deployment
 
 The demo runs this production stack on one VPS (Ubuntu 24.04, 4 GB) at https://bonbon.pro.vn, with `compose.demo.yaml` on
-top: the backend uses the `demo` profile (production settings, but the fake MoMo page and no reCAPTCHA), email goes to a
+top: the backend uses the `demo` profile (production settings, but bank transfers confirmed by posting to the SePay webhook, and no reCAPTCHA), email goes to a
 Mailpit container, and memory is capped per service.
 
 Every merge to `develop` of `bonbon-backend` or `bonbon-web` runs CI (the demo follows `develop` for now; switch the
