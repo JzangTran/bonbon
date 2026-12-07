@@ -19,7 +19,8 @@ esac
 # the stack's files always come from the bonbon repo's main branch
 raw=https://raw.githubusercontent.com/JzangTran/bonbon/main/deploy
 for file in compose.prod.yaml compose.demo.yaml Caddyfile backup.sh restore.sh; do
-  curl -fsSL "$raw/$file" -o "$file.new" && mv "$file.new" "$file"
+  # written over in place, not swapped with mv: Docker binds the Caddyfile by inode, so a swapped file stays invisible to Caddy
+  curl -fsSL "$raw/$file" -o "$file.new" && cat "$file.new" > "$file" && rm "$file.new"
 done
 chmod 750 backup.sh restore.sh
 # and this script itself, for the next rollout (mv swaps the file; the running copy is not touched)
