@@ -1,4 +1,4 @@
-# Production on one VPS: Caddy (HTTPS + static web) → backend → PostgreSQL and Redis. Object storage is Cloudflare R2
+# Production on one VPS: Caddy (HTTPS for api.*; the web app is on Cloudflare Pages) → backend → PostgreSQL and Redis. Object storage is Cloudflare R2
 # and email is an SMTP provider, both outside this file. Every secret comes from deploy/.env.prod (never committed).
 #   docker compose -f deploy/compose.prod.yaml --env-file deploy/.env.prod up -d
 # Only Caddy publishes ports; the database, Redis and the backend are reachable only on the compose network.
