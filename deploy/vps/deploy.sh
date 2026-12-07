@@ -31,7 +31,8 @@ compose() { docker compose --env-file .env.prod "$@"; }
 
 if [ -z "$service" ]; then
   compose up -d --remove-orphans
-  compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
+  # a new container binds the Caddyfile on disk now; a reload in a long-running one can still read a file the host has replaced
+  compose up -d --no-deps --force-recreate caddy
 else
   compose pull "$service"
   compose up -d "$service"
