@@ -7,8 +7,8 @@ wires them up.
 |---|---|
 | `compose.dev.yaml` | Local PostgreSQL 17, Redis 7.4, Mailpit (catches outgoing email, inbox http://localhost:8025) and S3Mock (S3-compatible object storage on http://localhost:9090, buckets `bonbon-private` and `bonbon-public`, standing in for Cloudflare R2) |
 | `.env.example` | Every variable used by compose and the backend, with dev-only values |
-| `compose.prod.yaml` | Production on one VPS: Caddy (HTTPS, static web, `/api` and `/ws` proxied), backend, PostgreSQL, Redis; only Caddy publishes ports |
-| `Caddyfile` | The edge: automatic HTTPS for `BONBON_DOMAIN`, SPA fallback, cache headers, CSP for the web app, `/actuator` closed |
+| `compose.prod.yaml` | Production on one VPS: Caddy (plain `caddy:2-alpine`, HTTPS for `api.*`, `/api` and `/ws` proxied), backend, insight, PostgreSQL, Redis; only Caddy publishes ports. The web app is on Cloudflare Pages |
+| `Caddyfile` | The edge: automatic HTTPS for `api.BONBON_DOMAIN`, proxied to the backend, `/actuator` closed |
 | `.env.prod.example` | Every production setting, with placeholders; copy to `.env.prod` on the server (never committed) |
 | `backup.sh` / `restore.sh` | Nightly `pg_dump` with retention and an optional copy to an R2 bucket; full restore from a dump |
 | `compose.rehearsal.yaml` | Runs the production stack locally (HTTP on :8088, S3Mock, Mailpit) to rehearse deploys and restores |
@@ -36,13 +36,13 @@ Stop with `docker compose -f deploy/compose.dev.yaml down` (add `-v` to also del
 
 ## Production (one VPS)
 
-Images are built from each repo's `Dockerfile` (backend: JRE, non-root, readiness healthcheck; web: static build on
-Caddy). On the server, from a checkout of this repo with the submodules:
+Images are built from the backend repo's `Dockerfile`s (core: JRE, non-root, readiness healthcheck; insight: Python). The web app
+is built and served by Cloudflare Pages (bonbon-web `pages.yml`), not by this stack. On the server, from a checkout of this repo with the submodules:
 
 ```bash
-docker build -t bonbon-backend:sprint-10 backend
-docker build -t bonbon-web:sprint-10 --build-arg VITE_SITE_URL=https://<domain> --build-arg VITE_GOOGLE_CLIENT_ID=<web client id> web
-cp deploy/.env.prod.example deploy/.env.prod && chmod 600 deploy/.env.prod   # fill in; set the two *_IMAGE tags
+docker build -t bonbon-backend:sprint-10 backend/core
+docker build -t bonbon-insight:sprint-10 backend/insight
+cp deploy/.env.prod.example deploy/.env.prod && chmod 600 deploy/.env.prod   # fill in; set the *_IMAGE tags
 docker compose -f deploy/compose.prod.yaml --env-file deploy/.env.prod up -d
 docker compose -f deploy/compose.prod.yaml --env-file deploy/.env.prod ps   # backend "healthy", caddy up
 ```
@@ -50,7 +50,7 @@ docker compose -f deploy/compose.prod.yaml --env-file deploy/.env.prod ps   # ba
 DNS for `BONBON_DOMAIN` must point at the server and ports 80/443 must be open: Caddy gets the certificate itself.
 Flyway migrates the database on the backend's first start, and the first admin comes from `ADMIN_SEED_*`.
 
-**Update**: back up first (`deploy/backup.sh`), build the new tags, change `BONBON_BACKEND_IMAGE` / `BONBON_WEB_IMAGE`
+**Update**: back up first (`deploy/backup.sh`), build the new tags, change `BONBON_BACKEND_IMAGE` / `BONBON_INSIGHT_IMAGE`
 in `.env.prod`, then `up -d` again (only changed services restart; the backend drains requests on stop).
 
 **Roll back**: put the previous image tags back and `up -d`. Migrations only go forward, so if the new version
@@ -67,7 +67,7 @@ expire old copies). Uploaded files live in R2 and are not part of the dump.
 ### Rehearse locally
 
 ```bash
-docker build -t bonbon-backend:rehearsal backend && docker build -t bonbon-web:rehearsal web
+docker build -t bonbon-backend:rehearsal backend/core && docker build -t bonbon-insight:rehearsal backend/insight
 cp deploy/.env.prod.example deploy/.env.prod   # BONBON_DOMAIN=:80, the *_IMAGE tags :rehearsal, real secrets
 docker compose -f deploy/compose.prod.yaml -f deploy/compose.rehearsal.yaml --env-file deploy/.env.prod up -d
 # http://localhost:8088 ; mail at http://localhost:18025
@@ -81,9 +81,9 @@ The demo runs this production stack on one VPS (Ubuntu 24.04, 4 GB) at https://b
 top: the backend uses the `demo` profile (production settings, but bank transfers confirmed by posting to the SePay webhook, and no reCAPTCHA), email goes to a
 Mailpit container, and memory is capped per service.
 
-Every merge to `develop` of `bonbon-backend` or `bonbon-web` runs CI (the demo follows `develop` for now; switch the
-`branches` of their `Deploy` workflows back to `main` once the server is for real users); when it passes, that repo's `Deploy` workflow builds the
-image (for the backend also `bonbon-insight`, the Python service behind it), pushes it to `ghcr.io/jzangtran/bonbon-backend` or `bonbon-web`, and logs in to the VPS as `deploy`, whose key can only
+Every merge to `develop` of `bonbon-backend` runs CI (the demo follows `develop` for now; switch the `branches` of its
+`Deploy` workflow back to `main` once the server is for real users); when it passes, `Deploy` builds the core image and
+`bonbon-insight` (the Python service behind it), pushes them to `ghcr.io/jzangtran/`, and logs in to the VPS as `deploy`, whose key can only
 run `/opt/bonbon/deploy.sh`. The script fetches this folder's compose files, Caddyfile and backup scripts from `main`, pulls
 the new image and restarts that service. A change to those files on `main` here runs `Deploy config`.
 
@@ -100,11 +100,10 @@ the new image and restarts that service. A change to those files on `main` here 
 2. Fill `/opt/bonbon/.env.prod` from `.env.demo.example`, then `chown deploy:deploy` and `chmod 600` it.
 3. On your machine: `ssh-keygen -t ed25519 -f bonbon-deploy -N ""`. Add the public key to `/home/deploy/.ssh/authorized_keys`
    as one line: `command="/opt/bonbon/deploy.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA… bonbon-deploy`
-4. In `bonbon-backend`, `bonbon-web` and `bonbon`, add the repository secrets `VPS_HOST` (103.90.225.254), `VPS_USER`
+4. In `bonbon-backend` and `bonbon`, add the repository secrets `VPS_HOST` (103.90.225.254), `VPS_USER`
    (`deploy`), `VPS_SSH_KEY` (the private key file) and `VPS_KNOWN_HOSTS` (the output of `ssh-keyscan 103.90.225.254`).
-   In `bonbon-web`, add the repository variable `VITE_SITE_URL` = `https://bonbon.pro.vn`.
-5. Run `Deploy` by hand once in `bonbon-backend` and in `bonbon-web` (Actions tab). Then make the packages (`bonbon-backend`,
-   `bonbon-insight`, `bonbon-web`) public in their
+5. Run `Deploy` by hand once in `bonbon-backend` (Actions tab). Then make the packages (`bonbon-backend`,
+   `bonbon-insight`) public in their
    GitHub package settings, so the server pulls them without a token.
 6. Run `Deploy config` in this repo once: it starts the whole stack.
 
