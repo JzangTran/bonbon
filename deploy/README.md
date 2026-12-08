@@ -7,7 +7,7 @@ wires them up.
 |---|---|
 | `compose.dev.yaml` | Local PostgreSQL 17, Redis 7.4, Mailpit (catches outgoing email, inbox http://localhost:8025) and S3Mock (S3-compatible object storage on http://localhost:9090, buckets `bonbon-private` and `bonbon-public`, standing in for Cloudflare R2) |
 | `.env.example` | Every variable used by compose and the backend, with dev-only values |
-| `compose.prod.yaml` | Production on one VPS: Caddy (plain `caddy:2-alpine`, HTTPS for `api.*`, `/api` and `/ws` proxied), backend, insight, PostgreSQL, Redis; only Caddy publishes ports. The web app is on Cloudflare Pages |
+| `compose.prod.yaml` | Production on one VPS: Caddy (plain `caddy:2-alpine`, HTTPS for `api.*`, `/api` and `/ws` proxied), backend, insight, Ollama (the language model behind "Hỏi AI"), PostgreSQL, Redis; only Caddy publishes ports. The web app is on Cloudflare Pages |
 | `Caddyfile` | The edge: automatic HTTPS for `api.BONBON_DOMAIN`, proxied to the backend, `/actuator` closed |
 | `.env.prod.example` | Every production setting, with placeholders; copy to `.env.prod` on the server (never committed) |
 | `backup.sh` / `restore.sh` | Nightly `pg_dump` with retention and an optional copy to an R2 bucket; full restore from a dump |

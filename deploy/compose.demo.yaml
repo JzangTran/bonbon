@@ -1,6 +1,6 @@
 # The demo server (https://bonbon.pro.vn), layered on top of compose.prod.yaml: the same stack, but the backend runs the `demo`
 # profile (bank transfers confirmed by posting to the SePay webhook, no reCAPTCHA). Email goes to a real SMTP provider when .env.prod sets SPRING_MAIL_HOST and the rest
-# (see .env.example); without them it lands in Mailpit. Memory capped for a 4 GB VPS.
+# (see .env.example); without them it lands in Mailpit. Memory capped for an 8 GB VPS (about 3 GB of it for the language model).
 #   docker compose -f compose.prod.yaml -f compose.demo.yaml --env-file .env.prod up -d
 # On the server deploy/vps/deploy.sh runs this for every rollout from GitHub Actions.
 
@@ -23,6 +23,10 @@ services:
   insight:
     image: ${BONBON_INSIGHT_IMAGE:-ghcr.io/jzangtran/bonbon-insight:latest}
     mem_limit: 256m
+
+  # qwen2.5:3b: about 2 GB of weights plus the context of two questions at once
+  ollama:
+    mem_limit: 3g
 
   postgres:
     mem_limit: 768m
