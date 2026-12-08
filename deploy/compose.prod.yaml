@@ -14,7 +14,8 @@ x-logging: &logging
 
 services:
   caddy:
-    image: ${BONBON_WEB_IMAGE:-bonbon-web:latest}
+    # plain Caddy: it only terminates HTTPS for api.* (the web app is on Cloudflare Pages)
+    image: caddy:2-alpine
     restart: unless-stopped
     ports:
       - "80:80"
