@@ -83,7 +83,7 @@ Mailpit container, and memory is capped per service.
 
 Every merge to `develop` of `bonbon-backend` or `bonbon-web` runs CI (the demo follows `develop` for now; switch the
 `branches` of their `Deploy` workflows back to `main` once the server is for real users); when it passes, that repo's `Deploy` workflow builds the
-image, pushes it to `ghcr.io/jzangtran/bonbon-backend` or `bonbon-web`, and logs in to the VPS as `deploy`, whose key can only
+image (for the backend also `bonbon-insight`, the Python service behind it), pushes it to `ghcr.io/jzangtran/bonbon-backend` or `bonbon-web`, and logs in to the VPS as `deploy`, whose key can only
 run `/opt/bonbon/deploy.sh`. The script fetches this folder's compose files, Caddyfile and backup scripts from `main`, pulls
 the new image and restarts that service. A change to those files on `main` here runs `Deploy config`.
 
@@ -103,7 +103,8 @@ the new image and restarts that service. A change to those files on `main` here 
 4. In `bonbon-backend`, `bonbon-web` and `bonbon`, add the repository secrets `VPS_HOST` (103.90.225.254), `VPS_USER`
    (`deploy`), `VPS_SSH_KEY` (the private key file) and `VPS_KNOWN_HOSTS` (the output of `ssh-keyscan 103.90.225.254`).
    In `bonbon-web`, add the repository variable `VITE_SITE_URL` = `https://bonbon.pro.vn`.
-5. Run `Deploy` by hand once in `bonbon-backend` and in `bonbon-web` (Actions tab). Then make both packages public in their
+5. Run `Deploy` by hand once in `bonbon-backend` and in `bonbon-web` (Actions tab). Then make the packages (`bonbon-backend`,
+   `bonbon-insight`, `bonbon-web`) public in their
    GitHub package settings, so the server pulls them without a token.
 6. Run `Deploy config` in this repo once: it starts the whole stack.
 

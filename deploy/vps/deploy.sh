@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rolls out one part of the demo: `deploy.sh backend`, `deploy.sh web`, or `deploy.sh config` (compose files and Caddyfile).
+# Rolls out one part of the demo: `deploy.sh backend`, `deploy.sh insight`, `deploy.sh web`, or `deploy.sh config` (compose files and Caddyfile).
 # Installed as /opt/bonbon/deploy.sh and forced on the GitHub Actions key in ~deploy/.ssh/authorized_keys, so that key can run
 # nothing else: when called that way the part comes from SSH_ORIGINAL_COMMAND.
 set -euo pipefail
@@ -11,9 +11,10 @@ flock 9
 target="${1:-${SSH_ORIGINAL_COMMAND:-}}"
 case "$target" in
   backend) service=backend ;;
+  insight) service=insight ;;
   web) service=caddy ;;
   config) service="" ;;
-  *) echo "usage: deploy.sh backend|web|config" >&2; exit 2 ;;
+  *) echo "usage: deploy.sh backend|insight|web|config" >&2; exit 2 ;;
 esac
 
 # the stack's files always come from the bonbon repo's main branch
