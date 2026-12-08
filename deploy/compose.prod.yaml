@@ -43,6 +43,9 @@ services:
       BONBON_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       BONBON_REDIS_HOST: redis
       BONBON_REDIS_PORT: "6379"
+      # the dish assistant ("Hỏi AI") asks the ollama service below; until its model is pulled the assistant answers 503
+      BONBON_AI_OLLAMA_URL: http://ollama:11434
+      BONBON_AI_MODEL: ${BONBON_AI_MODEL:-qwen2.5:3b}
     depends_on:
       postgres:
         condition: service_healthy
@@ -61,6 +64,33 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    logging: *logging
+
+  # The language model behind "Hỏi AI", on the CPU: only the backend calls it (http://ollama:11434); no port, no route in Caddy.
+  # On start it pulls the model into the ollama volume (about 2 GB, once) and keeps it loaded. The backend does not wait for it.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull "$$MODEL"
+        wait
+    environment:
+      MODEL: ${BONBON_AI_MODEL:-qwen2.5:3b}
+      # matches the backend's bonbon.ai.parallel; one model, kept in memory between questions
+      OLLAMA_NUM_PARALLEL: "2"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
     logging: *logging
 
   postgres:
@@ -98,3 +128,4 @@ volumes:
   redisdata:
   caddy_data:
   caddy_config:
+  ollama:
