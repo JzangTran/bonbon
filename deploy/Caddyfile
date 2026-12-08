@@ -36,3 +36,16 @@ api.{$BONBON_DOMAIN} {
 		format json
 	}
 }
+
+# Temporary (2026-12-08, remove after about a week): resolvers that still cache the old A records send the web hosts here.
+# Hand them the same app from Cloudflare Pages instead of a TLS error. Caddy still holds certificates for these names from
+# when it served them (renewal will fail now that DNS points at Cloudflare, which is fine for a few days).
+{$BONBON_DOMAIN}, merchant.{$BONBON_DOMAIN}, help.{$BONBON_DOMAIN}, console.{$BONBON_DOMAIN}, ops.{$BONBON_DOMAIN}, developers.{$BONBON_DOMAIN} {
+	reverse_proxy https://bonbon-web.pages.dev {
+		header_up Host {upstream_hostport}
+	}
+	log {
+		output stdout
+		format json
+	}
+}
