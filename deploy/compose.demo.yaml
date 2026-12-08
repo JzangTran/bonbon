@@ -20,6 +20,10 @@ services:
       BONBON_MAIL_STARTTLS: ${BONBON_MAIL_STARTTLS:-false}
     mem_limit: 1600m
 
+  insight:
+    image: ${BONBON_INSIGHT_IMAGE:-ghcr.io/jzangtran/bonbon-insight:latest}
+    mem_limit: 256m
+
   postgres:
     mem_limit: 768m
 

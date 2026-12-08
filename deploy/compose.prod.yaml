@@ -1,7 +1,8 @@
-# Production on one VPS: Caddy (HTTPS for api.*; the web app is on Cloudflare Pages) → backend → PostgreSQL and Redis. Object storage is Cloudflare R2
+# Production on one VPS: Caddy (HTTPS for api.*; the web app is on Cloudflare Pages) → backend (core) → PostgreSQL and Redis, with insight
+# (behaviour analysis, Python) behind the backend. Object storage is Cloudflare R2
 # and email is an SMTP provider, both outside this file. Every secret comes from deploy/.env.prod (never committed).
 #   docker compose -f deploy/compose.prod.yaml --env-file deploy/.env.prod up -d
-# Only Caddy publishes ports; the database, Redis and the backend are reachable only on the compose network.
+# Only Caddy publishes ports; the database, Redis, the backend and insight are reachable only on the compose network.
 
 name: bonbon
 
@@ -45,6 +46,19 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    logging: *logging
+
+  # Behaviour analysis behind the backend: only the backend calls it (http://insight:8000, X-Internal-Token); no port, no route in Caddy.
+  # It reads the same database in read-only transactions and owns no tables. The backend does not wait for it.
+  insight:
+    image: ${BONBON_INSIGHT_IMAGE:-bonbon-insight:latest}
+    restart: unless-stopped
+    environment:
+      INSIGHT_DATABASE_URL: "host=postgres port=5432 dbname=${POSTGRES_DB:-bonbon} user=${POSTGRES_USER:-bonbon} password='${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}' options='-c default_transaction_read_only=on'"
+      INSIGHT_INTERNAL_TOKEN: ${INSIGHT_INTERNAL_TOKEN:?set INSIGHT_INTERNAL_TOKEN}
+    depends_on:
+      postgres:
         condition: service_healthy
     logging: *logging
 
